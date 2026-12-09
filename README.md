@@ -111,3 +111,34 @@ tccutil reset Accessibility local.dsh.web.launcher
 ```bash
 agent-desktop status   # accessibility 应为 granted
 ```
+
+## 附：`bin/wechat-send.mjs`（微信发送）
+
+```bash
+node bin/wechat-send.mjs --text "早点睡，小红"          # 发
+node bin/wechat-send.mjs --text "..." --dry-run         # 只贴草稿不发
+```
+
+前置：**你先用鼠标点开目标会话、把光标放进输入框**，再跑这条命令。
+
+脚本只做三件事：`pbcopy` → `⌘V` → `⏎`。它**刻意不激活窗口、不点任何坐标**。
+
+### 为什么不做得更「自动」
+
+微信 Mac 版主窗口在无障碍树里几乎是空的：
+
+```
+snapshot --window-id w-120   →  refs: 3
+  [window] 微信
+    [button] Close / Full Screen / Minimize
+```
+
+聊天列表、消息气泡、输入框全都不暴露（这是微信自己没实现 AX，不是插件的问题）。
+所以「自动打开某个会话」「点进输入框」只能退回坐标点击，而微信窗口尺寸一变
+（宽窗 / 窄窗 / 工具栏行高不同），按窗口比例算出的坐标就会点到消息区、工具栏，
+甚至弹出「发送文件」对话框 —— 这些模式实测不稳定，已从脚本里删掉。
+
+菜单栏倒是有 AX（174 refs，含「搜索」、ref 可直接 click），但**搜索框里按 ⏎ 不会
+打开会话**，必须点结果行 —— 又回到坐标问题。
+
+所以：能确定的只有「⌘V + ⏎ 能送达微信输入框」，脚本就只做这一件事。
