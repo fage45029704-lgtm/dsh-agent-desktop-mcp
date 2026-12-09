@@ -1,0 +1,30 @@
+# agent-desktop-mcp — 把 Vercel agent-desktop 桌面自动化接给本会话的模型。
+#
+# 工作流：模型调工具 → MCP server (stdio) → agent-desktop CLI → OS 无障碍树（AX / UIAutomation / AT-SPI）
+# → 返回 JSON ref 树 → 模型对 ref 执行 click/type/scroll → snapshot 验证 → 闭环。
+# 不依赖截图像素匹配，不靠坐标，跨 App（Finder、VS Code、微信、飞书、终端、系统设置等）。
+#
+# 前置：macOS 辅助功能权限需手动授予（系统设置→隐私与安全性→辅助功能）
+# 注意：agent-desktop 真正程序已打包进 vendor-agent-desktop/，clone 后无需 npm install。
+#
+- insert:
+    - id: agent-desktop-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: agent-desktop
+        transport: stdio
+        command: !!js process.execPath
+        env:
+          ELECTRON_RUN_AS_NODE: '1'
+        args:
+          - './vendor-agent-desktop/bin/agent-desktop'
+          - mcp
+          - --session
+          - dsh-desktop
+        toolCallTimeoutMs: 60000
+        failOnStartupError: true
+        reconnect:
+          enabled: true
+          initialDelayMs: 500
+          maxDelayMs: 5000
+          maxAttempts: 3
