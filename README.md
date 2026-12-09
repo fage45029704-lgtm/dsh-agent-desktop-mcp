@@ -83,3 +83,31 @@ DSH 会自动：
 
 agent-desktop 采用 Apache-2.0 许可证，详见 `vendor-agent-desktop/LICENSE`。
 本插件配置文件（`package.json`、`cordis.patch.yml`）采用 MIT 许可证。
+
+## macOS 辅助功能授权（最容易踩的坑）
+
+现象：设置里明明勾着 agent-desktop / Electron / 终端，`agent-desktop status` 却一直返回
+`accessibility: denied`，`snapshot` 报 `PERM_DENIED`。
+
+原因：TCC 把 AX 请求归到**启动 DSH 的那个 App**名下（`DSH 启动.app`，
+bundle id `local.dsh.web.launcher`），不是 node、也不是 agent-desktop 二进制。
+DSH 重新构建后签名变了，旧授权里记录的 code requirement 就对不上了 ——
+用 `log show --predicate 'subsystem == "com.apple.TCC"'` 能看到：
+
+```
+Failed to match existing code requirement for subject local.dsh.web.launcher
+and service kTCCServiceAccessibility
+```
+
+修复：
+
+```bash
+tccutil reset Accessibility local.dsh.web.launcher
+```
+
+然后把 `DSH 启动.app` **重新**拖进「系统设置 → 隐私与安全性 → 辅助功能」
+（必须重新添加才会录到新签名），再验证：
+
+```bash
+agent-desktop status   # accessibility 应为 granted
+```
