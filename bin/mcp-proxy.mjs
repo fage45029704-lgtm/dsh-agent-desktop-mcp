@@ -102,10 +102,15 @@ const EXTRA_NAMES = new Set(EXTRA_TOOLS.map((t) => t.name))
 function runScript(script, argv) {
   const r = run(process.execPath, [path.join(HERE, script), ...argv])
   const text = (r.stdout || r.stderr || '').trim()
-  return {
-    content: [{ type: 'text', text: text || `（无输出，退出码 ${r.status}）` }],
-    isError: r.status !== 0,
-  }
+  return okResult(text || `（无输出，退出码 ${r.status}）`, r.status !== 0)
+}
+
+// MCP 2026-07-28 起，tools/call 的 result 必须显式声明 resultType。
+// 老 revision 有「缺省即 complete」的桥接，新 revision 没有 —— 少这一个字段，
+// 客户端会把整条结果判成非法（"missing required resultType"）。原生工具之所以没事，
+// 是因为 agent-desktop 自己声明的协议版本比较老。
+function okResult(text, isError = false) {
+  return { resultType: 'complete', content: [{ type: 'text', text }], isError }
 }
 
 function callExtra(name, a) {
@@ -156,7 +161,7 @@ function callExtra(name, a) {
     push(argv, '--shot', s(a.shot))
     return runScript('human-click.mjs', argv)
   }
-  return { content: [{ type: 'text', text: `未知工具 ${name}` }], isError: true }
+  return okResult(`未知工具 ${name}`, true)
 }
 
 // ---- 拉起子进程（agent-desktop 自带 MCP server）----
@@ -221,7 +226,7 @@ prl.on('line', (line) => {
     try {
       result = callExtra(m.params.name, m.params.arguments || {})
     } catch (e) {
-      result = { content: [{ type: 'text', text: `本地工具执行失败: ${e.message}` }], isError: true }
+      result = okResult(`本地工具执行失败: ${e.message}`, true)
     }
     writeOut({ jsonrpc: '2.0', id: m.id ?? nextLocalId++, result })
     return
