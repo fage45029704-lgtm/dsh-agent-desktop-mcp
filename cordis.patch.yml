@@ -32,7 +32,7 @@
           - '--session'
           - 'dsh-desktop'
         toolCallTimeoutMs: 60000
-        failOnStartupError: true
+        failOnStartupError: false
         reconnect:
           enabled: true
           initialDelayMs: 500
