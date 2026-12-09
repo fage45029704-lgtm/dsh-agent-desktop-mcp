@@ -1,0 +1,85 @@
+# dsh-agent-desktop-mcp
+
+把 [Vercel agent-desktop](https://github.com/vercel-labs/agent-desktop) 封装成 **DSH 插件**，让 DSH 可以直接调用桌面自动化工具（snapshot / click / type / scroll 等），无需截图、无需像素匹配、无需坐标。
+
+## 功能
+
+- 读取桌面 App 的无障碍树（macOS AX API / Windows UI Automation / Linux AT-SPI）
+- 返回结构化 JSON，每个可交互元素带 `ref_id`（如 `@snapshot:e8`）
+- 模型对 `ref` 执行 `click`、`type`、`scroll` 等操作，再 `snapshot` 验证，闭环自动化
+- 跨 App 支持：Finder、VS Code、微信、飞书、终端、系统设置等
+- 内置 MCP 服务器模式，通过 `dsh-mcp-client` 注册到 DSH
+
+## 文件结构
+
+```
+dsh-agent-desktop-mcp/
+├── package.json                 # dsh bundle 元数据
+├── cordis.patch.yml            # dsh MCP 服务器注册补丁
+├── README.md                   # 本说明
+└── vendor-agent-desktop/       # agent-desktop v1.4.0 真正程序（已打包，无需单独 npm install）
+    ├── bin/agent-desktop*      # 各平台二进制
+    ├── lib/
+    └── scripts/
+```
+
+## 安装步骤
+
+### 1. Clone 仓库
+
+```bash
+git clone https://github.com/fage45029704-lgtm/dsh-agent-desktop-mcp.git
+cd dsh-agent-desktop-mcp
+```
+
+### 2. 放入 DSH 插件目录
+
+把 `dsh-agent-desktop-mcp/` 放到 DSH 的 `dsh-bundles/` 目录下，或建立软链接到 DSH 的 `node_modules/@local/`：
+
+```bash
+# 示例（按你的 DSH 安装路径调整）
+ln -s /path/to/dsh-agent-desktop-mcp ~/.dsh-src/profiles/web/node_modules/@local/agent-desktop-mcp
+```
+
+### 3. 重启 DSH
+
+DSH 启动时会扫描 `dsh-bundles/`，发现 `agent-desktop-mcp` 后会通过 `dsh-mcp-client` 注册 MCP 服务器。重启后，`desktop_snapshot`、`desktop_click`、`desktop_type`、`desktop_scroll` 等工具即可在会话中调用。
+
+### 4. macOS 辅助功能授权（必做）
+
+macOS 下必须授予辅助功能权限，否则所有桌面操作命令都会返回 `PERM_DENIED`：
+
+1. 打开「系统设置 → 隐私与安全性 → 辅助功能」
+2. 把 DSH 宿主（Electron.app）或终端.app 加进列表并勾上
+3. 勾上后，运行 `agent-desktop status` 确认 `permissions.accessibility.state = "granted"`
+
+## 使用示例
+
+重启 DSH 并授权后，你可以直接说：
+
+> "帮我在 Finder 里打开桌面上的文件夹"
+
+DSH 会自动：
+
+1. `desktop_snapshot --app Finder` 抓取交互树
+2. `desktop_click @xxx:e8` 点击目标元素
+3. `desktop_snapshot --app Finder` 验证结果
+
+## 前置条件
+
+| 平台 | 要求 |
+|------|------|
+| macOS | macOS 13+，Intel 或 Apple Silicon，需辅助功能权限 |
+| Windows | Windows 10 1809+，x64 或 ARM64 |
+| Linux | Ubuntu 24.04+，x64/aarch64，X11 或 Wayland |
+
+## 原理
+
+模型调工具 → `dsh-mcp-client` → `agent-desktop mcp` (stdio) → agent-desktop CLI → OS 无障碍树 → 返回 JSON ref 树 → 模型对 ref 操作 → snapshot 验证。
+
+不依赖截图像素匹配，不靠坐标，UI 变更会返回 `STALE_REF` 提示重新抓取。
+
+## 许可证
+
+agent-desktop 采用 Apache-2.0 许可证，详见 `vendor-agent-desktop/LICENSE`。
+本插件配置文件（`package.json`、`cordis.patch.yml`）采用 MIT 许可证。
