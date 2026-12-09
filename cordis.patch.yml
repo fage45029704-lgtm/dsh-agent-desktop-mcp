@@ -14,6 +14,9 @@
 #
 # 注意：agent-desktop 真正程序已打包进 vendor-agent-desktop/，clone 后无需 npm install。
 #       bin/launch-mcp.mjs 是必要的中间层：vendor 里是原生二进制，不能直接当 JS 给 node 跑。
+#       bin/mcp-proxy.mjs 在它前面再包一层：原样代理 agent-desktop 的 MCP，并补上
+#       desktop_wait_for / desktop_see / desktop_highlight / desktop_click_human 四个工具
+#       （agent-desktop 自己有 --wait-for 参数，但没暴露成 MCP 工具，模型在会话里用不了）。
 - insert:
     - id: agent-desktop-mcp
       name: '@deepseek-ai/dsh-mcp-client'
@@ -24,7 +27,7 @@
         env:
           ELECTRON_RUN_AS_NODE: '1'
         args:
-          - '/Users/pol-d/Documents/dsh自制、改造插件/dsh-agent-desktop-mcp/bin/launch-mcp.mjs'
+          - '/Users/pol-d/Documents/dsh自制、改造插件/dsh-agent-desktop-mcp/bin/mcp-proxy.mjs'
           - 'mcp'
           - '--session'
           - 'dsh-desktop'

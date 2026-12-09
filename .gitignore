@@ -1,2 +1,4 @@
 .DS_Store
 **/.DS_Store
+# highlight.swift 编译缓存
+.cache/
